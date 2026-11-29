@@ -14,7 +14,8 @@ from typing import Any, List, Optional, Tuple
 
 import numpy as np
 
-from modules.core import config, model_integrity, model_provisioning, utils
+from modules.core import config, config_intel_timing, model_integrity, model_provisioning, utils
+from modules.inference.engines import intel_timing
 from modules.inference.pipeline import vad
 
 logger = logging.getLogger(__name__)
@@ -257,9 +258,12 @@ class IntelWhisperEngine:
 
         audio_data = self._prepare_transcription_audio(audio_data)
         total_duration = len(audio_data) / 16000.0
-        speech_ts = self._get_speech_ts_safe(audio_data, **kwargs)
+        regions = self._get_speech_ts_safe(audio_data, **kwargs)
+        unpadded, speech_ts = (None, regions) if regions is _VAD_FAILURE_SENTINEL else regions
         speech_ts_for_split = [] if speech_ts is _VAD_FAILURE_SENTINEL else speech_ts
-        audio_data = self._apply_vad_filter_if_requested(audio_data, speech_ts, **kwargs)
+        audio_data = self._apply_vad_filter_if_requested(audio_data, speech_ts, unpadded=unpadded, **kwargs)
+        masked = bool(kwargs.get("vad_filter", False) and unpadded and speech_ts)
+        kwargs["_timing_regions"] = (unpadded, speech_ts) if masked else None
         empty_result = self._empty_result_if_no_vad_speech(kwargs, speech_ts, language)
         if empty_result is not None:
             return empty_result
@@ -290,22 +294,28 @@ class IntelWhisperEngine:
             audio_data = vad.decode_audio(audio_data)
         return IntelWhisperEngine.sanitize_audio(self, audio_data)
 
-    def _get_speech_ts_safe(self, audio_data, **kwargs) -> list:
+    def _get_speech_ts_safe(self, audio_data, **kwargs):
+        """(unpadded, padded) regions from one unpadded VAD pass, or the failure sentinel."""
         try:
             threshold, min_silence, pad = _vad_tuning(kwargs)
-            return vad.get_speech_timestamps(
+            if config_intel_timing.INTEL_EXP_PAD_MS >= 0:
+                pad = config_intel_timing.INTEL_EXP_PAD_MS
+            unpadded = vad.get_speech_timestamps(
                 audio_data,
                 threshold=threshold,
                 min_silence_duration_ms=min_silence,
-                speech_pad_ms=pad,
+                speech_pad_ms=0,
             )
+            padded = intel_timing.pad_regions(unpadded, pad, len(audio_data) / 16000.0)
+            intel_timing.dump_regions(config_intel_timing.INTEL_EXP_DUMP_DIR, unpadded, padded)
+            return unpadded, padded
         except (RuntimeError, ValueError) as e:
             logger.warning("[Intel] VAD detection failed: %s", e)
             return _VAD_FAILURE_SENTINEL
 
-    def _apply_vad_filter_if_requested(self, audio_data, speech_ts, **kwargs):
-        if kwargs.get("vad_filter", False) and speech_ts:
-            audio_data = self._apply_vad_mask(audio_data, speech_ts)
+    def _apply_vad_filter_if_requested(self, audio_data, speech_ts, unpadded=None, **kwargs):
+        if kwargs.get("vad_filter", False) and speech_ts and speech_ts is not _VAD_FAILURE_SENTINEL:
+            audio_data = self._apply_vad_mask(audio_data, speech_ts, unpadded)
             logger.debug("[Intel] VAD suppression applied to %d speech segments.", len(speech_ts))
         return audio_data
 
@@ -317,6 +327,7 @@ class IntelWhisperEngine:
 
     def _build_segment_generator(self, audio_data, split_points, total_chunks, *, gen_config, info, language, **kwargs):
         vad_filter = kwargs.get("vad_filter", False)
+        timing_regions = kwargs.get("_timing_regions")
 
         def segment_generator():
             for i in range(total_chunks):
@@ -329,12 +340,17 @@ class IntelWhisperEngine:
                 # Skip completely silent/zeroed-out chunks if VAD is active
                 if vad_filter and not np.any(chunk_audio):
                     continue
+                if timing_regions and not intel_timing.chunk_has_speech(timing_regions[1], chunk_start, chunk_end):
+                    continue
 
                 # Update and lock language dynamically if auto-detected on the first chunk
                 lock = i == 0 and not language
                 chunk = (i + 1, total_chunks, chunk_start, chunk_end)
                 yield from self._transcribe_chunk(chunk_audio, chunk, gen_config=gen_config, info=info, lock_language=lock)
 
+        if timing_regions and config_intel_timing.INTEL_EXP_CORRECT == "on":
+            lead = config_intel_timing.INTEL_EXP_LEAD_MS / 1000.0
+            return intel_timing.correct_segments(segment_generator(), timing_regions[0], timing_regions[1], lead)
         return segment_generator()
 
     def _transcribe_chunk(self, chunk_audio, chunk, *, gen_config, info, lock_language):
@@ -362,13 +378,20 @@ class IntelWhisperEngine:
             logger.exception("[Intel] Chunk transcription failed: %s", e)
             raise
 
-    def _apply_vad_mask(self, audio_data: np.ndarray, speech_ts: List[dict]) -> np.ndarray:
+    def _apply_vad_mask(self, audio_data: np.ndarray, speech_ts: List[dict], unpadded: Optional[List[dict]] = None) -> np.ndarray:
         """Create a boolean mask from speech timestamps and zero out non-speech.
 
         Returns a new masked audio array, leaving the original audio_data unchanged.
         """
         # Work on a copy to avoid mutating the caller's buffer
         masked_audio = np.copy(audio_data)
+        mode = config_intel_timing.INTEL_EXP_MASK
+        if mode != "zero" and unpadded is not None:
+            gain = intel_timing.build_gain(
+                len(audio_data), unpadded, speech_ts, mode=mode,
+                fade_ms=config_intel_timing.INTEL_EXP_FADE_MS, floor_db=config_intel_timing.INTEL_EXP_FLOOR_DB,
+            )
+            return (masked_audio * gain).astype(np.float32)
         mask = np.zeros_like(audio_data, dtype=bool)
         for ts in speech_ts:
             start_idx = int(ts["start"] * 16000)
@@ -482,7 +505,8 @@ class IntelWhisperEngine:
         # and the loop guard applies to the greedy paths, which is where the runaway
         # decoding was actually recorded.
         if gen_config.num_beams <= 1:
-            gen_config.repetition_penalty = kwargs.get("repetition_penalty", 1.15)
+            default_penalty = config_intel_timing.INTEL_EXP_REP_PENALTY if config_intel_timing.INTEL_EXP_REP_PENALTY > 0 else 1.15
+            gen_config.repetition_penalty = kwargs.get("repetition_penalty", default_penalty)
 
     def _apply_initial_prompt(self, gen_config: Any, initial_prompt: Optional[str]):
         if not initial_prompt:
