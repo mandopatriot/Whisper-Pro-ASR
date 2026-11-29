@@ -101,7 +101,7 @@ def chunk_has_speech(padded: List[dict], start: float, end: float) -> bool:
     return any(r["end"] > start and r["start"] < end for r in padded)
 
 
-def correct_segments(segments: Iterable[Any], unpadded: List[dict], padded: List[dict], lead_sec: float) -> Iterator[Any]:
+def correct_segments(segments: Iterable[Any], unpadded: List[dict], padded: List[dict], lead_sec: float, *, scope: str = "pad", ends: bool = True) -> Iterator[Any]:
     """Move edges that sit in a pad zone onto the detector's own speech edge, less ``lead_sec``.
 
     A start inside a leading pad zone, earlier than the detector's speech start minus the lead,
@@ -111,13 +111,17 @@ def correct_segments(segments: Iterable[Any], unpadded: List[dict], padded: List
     """
     zones = list(zip(unpadded, padded))
     for segment in segments:
-        yield _corrected(segment, zones, lead_sec)
+        yield _corrected(segment, zones, lead_sec, scope, ends)
 
 
-def _corrected(segment: Any, zones: list, lead_sec: float) -> Any:
+def _corrected(segment: Any, zones: list, lead_sec: float, scope: str = "pad", ends: bool = True) -> Any:
     start, end = float(segment.start), float(segment.end)
-    new_start = _start_in_lead_zone(start, zones, lead_sec)
-    new_end = _end_in_tail_zone(end, zones, lead_sec)
+    if scope == "silence":
+        new_start = _start_out_of_speech(start, end, zones, lead_sec)
+        new_end = _end_out_of_speech(end, new_start, zones, lead_sec) if ends else end
+    else:
+        new_start = _start_in_lead_zone(start, zones, lead_sec)
+        new_end = _end_in_tail_zone(end, zones, lead_sec) if ends else end
     if new_end - new_start < 0.1:
         return segment
     if new_start == start and new_end == end:
@@ -140,6 +144,32 @@ def _end_in_tail_zone(end: float, zones: list, lead_sec: float) -> float:
         if target < end <= pad["end"] + 0.02:
             return target
     return end
+
+
+def _start_out_of_speech(start: float, end: float, zones: list, lead_sec: float) -> float:
+    """EXPERIMENT (TS): a start anywhere the detector heard no speech moves to the next speech start."""
+    for raw, _ in zones:
+        if raw["start"] <= start < raw["end"]:
+            return start
+        if raw["start"] > start:
+            target = max(start, raw["start"] - lead_sec)
+            return target if target < end - 0.1 else start
+    return start
+
+
+def _end_out_of_speech(end: float, start: float, zones: list, lead_sec: float) -> float:
+    """EXPERIMENT (TS): an end anywhere the detector heard no speech moves back to the last speech end."""
+    previous = None
+    for raw, _ in zones:
+        if raw["start"] < end <= raw["end"]:
+            return end
+        if raw["start"] >= end:
+            break
+        previous = raw
+    if previous is None:
+        return end
+    target = min(end, previous["end"] + lead_sec)
+    return target if target > start + 0.1 else end
 
 
 def _edge_words(words: Any, start: float, end: float) -> Any:
