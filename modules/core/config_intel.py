@@ -181,3 +181,6 @@ INTEL_FLAT_REDECODE = os.environ.get("INTEL_FLAT_REDECODE", "false").strip().low
 #: Prototype (off): decode a skipped window again (a gap of 20 s or more in the output over audio
 #: the VAD kept as speech; mask and compact modes only). ``intel_redecode``; measured first.
 INTEL_HOLE_REDECODE = os.environ.get("INTEL_HOLE_REDECODE", "false").strip().lower() in ("1", "true", "yes", "on")
+#: Prototype (off): decode a run-on again (one segment of 15 s or more with under 0.4 words a
+#: second over speech, Cars 46:54 "I say now!" over 31 s of dialogue). ``intel_redecode``.
+INTEL_LONG_REDECODE = os.environ.get("INTEL_LONG_REDECODE", "false").strip().lower() in ("1", "true", "yes", "on")

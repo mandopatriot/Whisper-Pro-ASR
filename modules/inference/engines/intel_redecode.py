@@ -47,6 +47,8 @@ FLAT_MIN_OVERLAP = 0.8
 HOLE_MIN_SEC = 20.0  # a skipped window leaves most of 30 s empty
 HOLE_MIN_SPEECH_SEC = 8.0  # ... over audio the VAD kept as speech
 HOLE_MIN_WORDS = 3
+LONG_MIN_SEC = 15.0  # a run-on: one segment this long on the decode timeline ...
+LONG_MAX_WORDS_PER_SEC = 0.4  # ... with this few words (Cars 46:54: 'I say now!' over 31 s of dialogue)
 ECHO_RUN = 3  # words in a row of the style text that count as an echo
 _FRAME_SEC = 0.5
 _SILENT_RMS = 1e-4  # VAD-masked audio is exact zeros; compact audio holds speech regions only
@@ -149,6 +151,28 @@ def hole_spans(chunks: List[Any], audio: Any) -> List[Span]:
     return spans
 
 
+def long_spans(chunks: List[Any], audio: Any) -> List[Span]:
+    """Single segments of LONG_MIN_SEC or more with fewer than LONG_MAX_WORDS_PER_SEC words a second, over speech."""
+    spans = []
+    for index, item in enumerate(chunks):
+        start, end = _start(item), _end(item)
+        length = end - start
+        if length < LONG_MIN_SEC or len(_words(item.text)) >= LONG_MAX_WORDS_PER_SEC * length:
+            continue
+        speech = _speech_seconds(audio, start, end)
+        logger.info(
+            "[Intel] Run-on candidate at %.1f-%.1f s: %d words, %.1f s of speech: %r.",
+            start,
+            end,
+            len(_words(item.text)),
+            speech,
+            str(item.text)[:60],
+        )
+        if speech >= HOLE_MIN_SPEECH_SEC:
+            spans.append(Span("long", index, index + 1, start, end))
+    return spans
+
+
 def echoes_style(new_text: str, old_text: str) -> bool:
     """Whether the re-decode repeats ECHO_RUN words in a row of the style text that the original didn't."""
     style = _words(STYLE_TEXT)
@@ -185,13 +209,24 @@ def _flat_better(new: List[Any], old: List[Any]) -> bool:
     return bool(re.search(r"[A-Z]", text)) and bool(_SENTENCE.search(text)) and _overlap(text, _text(old)) >= FLAT_MIN_OVERLAP
 
 
+def _long_better(new: List[Any], old: List[Any]) -> bool:
+    """At least twice the words (and three more), and not a loop of its own."""
+    count, before = len(_words(_text(new))), len(_words(_text(old)))
+    return count >= max(2 * before, before + 3) and _most_repeats(new) < LOOP_MIN_SEGMENTS // 2 + 1
+
+
 def _hole_better(new: List[Any], old: List[Any]) -> bool:
     """Some words where there were none, and not a loop of its own."""
     del old
     return len(_words(_text(new))) >= HOLE_MIN_WORDS and _most_repeats(new) < LOOP_MIN_SEGMENTS // 2 + 1
 
 
-_TESTS: dict[str, Callable[[List[Any], List[Any]], bool]] = {"loop": _loop_better, "flat": _flat_better, "hole": _hole_better}
+_TESTS: dict[str, Callable[[List[Any], List[Any]], bool]] = {
+    "loop": _loop_better,
+    "flat": _flat_better,
+    "hole": _hole_better,
+    "long": _long_better,
+}
 
 
 def _shifted(items: Optional[List[Any]], offset: float) -> List[Any]:
@@ -218,6 +253,7 @@ def find_spans(chunks: List[Any], audio: Any) -> List[Span]:
     found = loop_spans(chunks) if config_intel.INTEL_LOOP_REDECODE else []
     found += flat_spans(chunks) if config_intel.INTEL_FLAT_REDECODE else []
     found += hole_spans(chunks, audio) if config_intel.INTEL_HOLE_REDECODE else []
+    found += long_spans(chunks, audio) if config_intel.INTEL_LONG_REDECODE else []
     kept: List[Span] = []
     for span in found:
         if all(span.end <= other.start or span.start >= other.end for other in kept):
