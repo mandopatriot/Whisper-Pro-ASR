@@ -199,8 +199,13 @@ def _distinct(items: List[Any]) -> int:
 
 
 def _loop_better(new: List[Any], old: List[Any]) -> bool:
-    """Fewer repeats of one line and more distinct words than the loop."""
-    return bool(new) and _most_repeats(new) < len(old) // 2 and _distinct(new) > _distinct(old)
+    """More distinct words than the loop, and not a loop of its own (no line more than 3 times).
+
+    Halving the loop's repeats wasn't enough: on S01E05 a 28-segment loop was replaced by a pair of
+    lines repeated 7 times, which the repeat filter then collapsed.
+    """
+    no_loop = _most_repeats(new) < min(len(old) // 2, LOOP_MIN_SEGMENTS // 2 + 1)
+    return bool(new) and no_loop and _distinct(new) > _distinct(old)
 
 
 def _flat_better(new: List[Any], old: List[Any]) -> bool:
