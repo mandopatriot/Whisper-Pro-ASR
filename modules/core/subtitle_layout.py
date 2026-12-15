@@ -29,7 +29,7 @@ from __future__ import annotations
 import math
 import re
 
-from modules.core import config_subtitles, config_sung
+from modules.core import config_subtitles, config_sung, subtitle_pauses
 
 _SENTENCE_END = (".", "?", "!", "…", '."', '?"', '!"')
 _CLAUSE_END = (",", ";", ":", "—", "–", '",')
@@ -71,6 +71,8 @@ _STRIP = "\"'.,;:!?…—–()[]"
 def lay_out(segments: list[dict], *, max_line_width: int, max_lines: int) -> list[dict]:
     """The segments as cues: split to fit, broken into lines, readable, in order, never touching."""
     ordered = sorted(segments, key=_start_of)
+    if config_subtitles.SUBTITLE_SPLIT_AT_PAUSES:
+        ordered = [piece for segment in ordered for piece in subtitle_pauses.split(segment)]
     cues = [cue for segment in ordered for cue in _split(segment, max_line_width, max_lines)]
     cues = _without_stacked_repeats(sorted(cues, key=_start_of))
     if max_lines >= 2:

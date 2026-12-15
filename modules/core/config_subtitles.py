@@ -56,3 +56,9 @@ SUBTITLE_LAYOUT_WORDS = _layout_words(os.environ.get("SUBTITLE_LAYOUT_WORDS", "a
 
 #: A minimum above the maximum would be silently capped by it; keep the pair consistent.
 SUBTITLE_MIN_DURATION = min(SUBTITLE_MIN_DURATION, SUBTITLE_MAX_DURATION)
+
+#: Prototype (off): split word-timed segments at a pause after a sentence end, or at any long
+#: pause, before the layout (``subtitle_pauses``). Measured in ~/wpa-work/runon-report.md.
+SUBTITLE_SPLIT_AT_PAUSES = _flag("SUBTITLE_SPLIT_AT_PAUSES", "false")
+SUBTITLE_SPLIT_SENTENCE_GAP = config_paths.float_env("SUBTITLE_SPLIT_SENTENCE_GAP", 0.3, minimum=0.0, maximum=10.0)
+SUBTITLE_SPLIT_ANY_GAP = config_paths.float_env("SUBTITLE_SPLIT_ANY_GAP", 1.0, minimum=0.0, maximum=30.0)
