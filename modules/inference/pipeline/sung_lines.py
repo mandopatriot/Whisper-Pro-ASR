@@ -252,5 +252,7 @@ def _flagged(segment: Any, verdict: Optional[str]) -> Any:
     """The segment, with ``sung`` when it is sung and ``scene`` when its voice matched a speaker."""
     if verdict is None:
         return segment
+    if verdict == sung_rule.UNMARKED:  # prototype: an ordinary line, flagged only so a measurement sees it
+        return {**segment, "sung_unmarked": True}
     flags = {"sung": True, "scene": True} if verdict == sung_rule.SCENE else {"sung": True}
     return {**segment, **flags}

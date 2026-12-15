@@ -33,6 +33,8 @@ import numpy as np
 #: A sung segment's verdict. ``SCENE`` is kept and marked; ``BACKGROUND`` is dropped;
 #: ``SUNG`` is sung with no verdict (no voice, or no dialogue speakers to compare with).
 SCENE, BACKGROUND, SUNG = "scene", "background", "sung"
+#: Prototype: a line the short-run note bar took the notes off (kept as an ordinary line).
+UNMARKED = "unmarked"
 
 _EPS = 1e-3
 
@@ -86,7 +88,7 @@ def _unmark_short_runs(out: list, segments: Sequence[Any], ratio: np.ndarray, li
         if _sung_seconds(segments, run) < limits.mark_short_run_sec:
             for k in run:
                 if ratio[k] < limits.mark_short_ratio:
-                    out[k] = None
+                    out[k] = UNMARKED
 
 
 def _judge_runs(out: list, segments: Sequence[Any], measured: tuple, voices: np.ndarray, limits: Thresholds) -> None:
