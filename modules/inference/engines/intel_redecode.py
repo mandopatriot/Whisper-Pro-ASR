@@ -199,7 +199,7 @@ def _distinct(items: List[Any]) -> int:
 
 
 def _loop_better(new: List[Any], old: List[Any]) -> bool:
-    """More distinct words than the loop, and not a loop of its own (no line more than 3 times).
+    """More distinct words than the loop, and not a loop of its own: no line more than 3 times, fewer for short loops.
 
     Halving the loop's repeats wasn't enough: on S01E05 a 28-segment loop was replaced by a pair of
     lines repeated 7 times, which the repeat filter then collapsed.
