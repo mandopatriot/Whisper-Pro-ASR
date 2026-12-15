@@ -169,3 +169,15 @@ INTEL_WORKER_GPU_MEM_HEADROOM_MB = int(config_paths.float_env("INTEL_WORKER_GPU_
 #: Where the worker's GPU memory cannot be read (no DRM fdinfo), recycle it after this many
 #: requests that asked for word timestamps instead. 0 turns it off.
 INTEL_WORKER_RECYCLE_REQUESTS = int(config_paths.float_env("INTEL_WORKER_RECYCLE_REQUESTS", 50, minimum=0, maximum=100000))
+
+
+#: Prototype (off): decode a loop again (6+ identical short segments in a row, the decoder
+#: repeating one line over real speech) instead of leaving it to the repeat filter, which keeps
+#: one copy and loses the speech under it. ``intel_redecode``; measured before any default.
+INTEL_LOOP_REDECODE = os.environ.get("INTEL_LOOP_REDECODE", "false").strip().lower() in ("1", "true", "yes", "on")
+#: Prototype (off): decode a lowercase, unpunctuated run of segments (a window that started
+#: mid-sentence) again with a punctuated style prompt. ``intel_redecode``; measured first.
+INTEL_FLAT_REDECODE = os.environ.get("INTEL_FLAT_REDECODE", "false").strip().lower() in ("1", "true", "yes", "on")
+#: Prototype (off): decode a skipped window again (a gap of 20 s or more in the output over audio
+#: the VAD kept as speech; mask and compact modes only). ``intel_redecode``; measured first.
+INTEL_HOLE_REDECODE = os.environ.get("INTEL_HOLE_REDECODE", "false").strip().lower() in ("1", "true", "yes", "on")
