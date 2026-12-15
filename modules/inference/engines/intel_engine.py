@@ -10,7 +10,7 @@ from typing import Any, List, Optional, Tuple
 import numpy as np
 
 from modules.core import config, config_intel, model_integrity, model_provisioning, utils
-from modules.inference.engines import extra_speech, intel_beam, intel_compact, intel_timing, intel_tokens, intel_words
+from modules.inference.engines import extra_speech, intel_beam, intel_compact, intel_hints, intel_timing, intel_tokens, intel_words
 from modules.inference.pipeline import vad
 
 logger = logging.getLogger(__name__)
@@ -396,6 +396,7 @@ class IntelWhisperEngine:
         intel_tokens.apply(gen_config, language, self.requested_tokens)
         intel_words.apply_word_timestamps(gen_config, kwargs.get("word_timestamps", False))
         self._apply_initial_prompt(gen_config, kwargs.get("initial_prompt", config.INITIAL_PROMPT))
+        intel_hints.apply(gen_config)
         return gen_config
 
     def _load_generation_config(self) -> Any:
