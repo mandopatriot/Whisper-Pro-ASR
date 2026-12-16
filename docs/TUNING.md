@@ -449,7 +449,14 @@ Five CPU titles (turbo, VAD 0.3, SRT), all-fixes-8949fbe:
 
 With 1200 ms, word starts win back most of the start accuracy the pad costs. They also keep 30 more spoken lines and leave 2 lines in silence instead of 6, at 1200's WER. subgen turbo keeps 2268 on the same titles.
 
-- **Time:** TIMING-PENDING.
+- **Time** (dev01, cores 4–7, nothing else running; all-fixes-8949fbe, off and on twice each, alternating):
+
+  | title | default pad | 1200 | 1200 with word starts |
+  | --- | --- | --- | --- |
+  | Secret Invasion S01E05 (36.8 min) | 132.2 / 129.9 s | 255.8 / 260.8 s | 289.6 / 286.5 s |
+  | Derry Girls (23.1 min) | 170.9 / 165.1 s | 288.3 / 290.6 s | 317.5 / 317.5 s |
+
+  Word starts cost 10–12% on top of the 1200 pad. The pad itself is the larger cost: 1200 ms takes about 1.7–2× the default pad's time. (The default-pad times are the quiet runs from the lowercase-stream timing; that build differs only in `FW_FLAT_REDECODE`, which had nothing to re-decode on S01E05 then.)
 - **Both stay at their defaults** (pad unset, word starts off). Making 1200 with word starts the CPU default is a separate decision.
 
 ### Decoder loops (`INTEL_LOOP_REDECODE`)
