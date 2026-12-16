@@ -7,8 +7,8 @@ internally, so its segments start at their first word, and the words are taken o
 before the segments go on: the response has the shape the request asked for.
 
 Measured on the five CPU titles (docs/TUNING.md, "Cue starts from first words"): with
-``VAD_SPEECH_PAD_MS=1200`` it brings starts within 0.2 s from 41.8% back to 48.1% (50.0% at
-the default pad), keeps 30 more spoken lines and halves the lines in silence. Off on GPUs,
+``VAD_SPEECH_PAD_MS=1200`` it brings starts within 0.2 s from 41.8% back to 47.5% (50.0% at
+the default pad) and cuts the lines in silence from 6 to 2, at the same WER. Off on GPUs,
 whose engines time their words differently; a request that asked for words is left as it is.
 """
 

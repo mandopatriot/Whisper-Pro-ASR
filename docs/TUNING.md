@@ -445,9 +445,10 @@ Five CPU titles (turbo, VAD 0.3, SRT), all-fixes-8949fbe:
 | --- | --- | --- | --- | --- | --- | --- |
 | default pad (faster-whisper's 400 ms) | 0.142 | 2197 | 50.0% | 0.205 s | 16 | 6 |
 | `VAD_SPEECH_PAD_MS=1200` | 0.130 | 2230 | 41.8% | 0.244 s | 19 | 6 |
-| 1200 with word starts | 0.131 | 2260 | 48.1% | 0.212 s | 17 | 2 |
+| 1200, `FW_WORD_STARTS=true` | 0.131 | 2229 | 47.5% | 0.215 s | 17 | 2 |
+| 1200, words asked for on the request (kept in the response) | 0.131 | 2260 | 48.1% | 0.212 s | 17 | 2 |
 
-With 1200 ms, word starts win back most of the start accuracy the pad costs. They also keep 30 more spoken lines and leave 2 lines in silence instead of 6, at 1200's WER. subgen turbo keeps 2268 on the same titles.
+With 1200 ms, word starts win back most of the start accuracy the pad costs, and leave 2 lines in silence instead of 6, at 1200's WER. A request that asks for words itself keeps 30 more spoken lines: its words stay in the response, so the subtitle layout splits long segments at word times. `FW_WORD_STARTS` takes the words off before that layout, so its kept lines stay at 1200's. subgen turbo keeps 2268 on the same titles.
 
 - **Time** (dev01, cores 4–7, nothing else running; all-fixes-8949fbe, off and on twice each, alternating):
 
