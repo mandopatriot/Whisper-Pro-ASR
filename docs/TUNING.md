@@ -456,7 +456,7 @@ With 1200 ms, word starts win back most of the start accuracy the pad costs. The
   | Secret Invasion S01E05 (36.8 min) | 132.2 / 129.9 s | 255.8 / 260.8 s | 289.6 / 286.5 s |
   | Derry Girls (23.1 min) | 170.9 / 165.1 s | 288.3 / 290.6 s | 317.5 / 317.5 s |
 
-  Word starts cost 10–12% on top of the 1200 pad. The pad itself is the larger cost: 1200 ms takes about 1.7–2× the default pad's time. (The default-pad times are the quiet runs from the lowercase-stream timing; that build differs only in `FW_FLAT_REDECODE`, which had nothing to re-decode on S01E05 then.)
+  Word starts cost 10–12% on top of the 1200 pad. The pad itself is the larger cost: 1200 ms takes about 1.7–2× the default pad's time. (The default-pad times are the lowercase-stream timing's quiet runs with `FW_FLAT_REDECODE` off. With it on, as today's default, they're about 5–6% higher, so the pad's cost is a little smaller than these figures, still about 1.6–1.9×.)
 - **Both stay at their defaults** (pad unset, word starts off). Making 1200 with word starts the CPU default is a separate decision.
 
 ### Decoder loops (`INTEL_LOOP_REDECODE`)
