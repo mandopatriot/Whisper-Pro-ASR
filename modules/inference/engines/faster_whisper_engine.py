@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from modules.core import config, config_fw_vad, config_sung, engine_registry, model_integrity
-from modules.inference.engines import extra_speech, fw_flat_redecode
+from modules.inference.engines import extra_speech, fw_flat_redecode, fw_word_starts
 from modules.inference.engines.base import BaseASREngine
 
 logger = logging.getLogger(__name__)
@@ -228,9 +228,12 @@ class FasterWhisperEngine(BaseASREngine):
         # SUNG_LINES_RECOVER's sung seconds join faster-whisper's own VAD regions. Only where that
         # VAD runs: a call decoding clips (vad_filter off) already says exactly what to decode.
         uses_vad = bool(params["vad_filter"]) and "clip_timestamps" not in params
+        # FW_WORD_STARTS: words asked for internally on the CPU, for segment starts at the first word.
+        strip_words = fw_word_starts.request_words(getattr(self, "device", None), params)
         with extra_speech.faster_whisper_vad(extra if uses_vad else []):
             result = self.model.transcribe(audio_path, language=language, task=task, **params)
-        return fw_flat_redecode.wrap(self.model, audio_path, result, {**params, "language": language, "task": task})
+        result = fw_flat_redecode.wrap(self.model, audio_path, result, {**params, "language": language, "task": task})
+        return fw_word_starts.without_words(result) if strip_words else result
 
     def detect_language(self, audio: Any):
         """Identify the language of audio, given either a path or decoded samples.

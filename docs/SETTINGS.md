@@ -30,6 +30,7 @@ Every environment variable the service reads, one row each. A setting already de
 | `FFMPEG_FILTER` | — | Described in [README.md, Configuration Reference](../README.md#configuration-reference). |
 | `FFMPEG_HWACCEL` | — | Described in [README.md, Configuration Reference](../README.md#configuration-reference). |
 | `FFMPEG_THREADS` | `1` | Threads each ffmpeg audio decode may use (request audio, the VAD's decode and language-detection clips). |
+| `FW_WORD_STARTS` | `false` | On FASTER-WHISPER on the CPU, ask for word timestamps internally so segments start at their first word, then take the words off again. For use with a larger `VAD_SPEECH_PAD_MS`. Described in [TUNING.md, Cue starts from first words](TUNING.md#cue-starts-from-first-words-fw_word_starts). |
 | `FW_FLAT_REDECODE` | `true` | On FASTER-WHISPER, decode a lowercase stream again as its own clip; `false` turns it off. Described in [TUNING.md, Lowercase streams on FASTER-WHISPER](TUNING.md#lowercase-streams-on-faster-whisper-fw_flat_redecode). |
 | `HALLUCINATION_REPETITION_THRESHOLD` | — | Described in [ARCHITECTURE.md, Transcription Flow (/asr)](ARCHITECTURE.md#transcription-flow-asr). |
 | `HALLUCINATION_SILENCE_THRESHOLD` | — | Described in [ARCHITECTURE.md, Transcription Flow (/asr)](ARCHITECTURE.md#transcription-flow-asr). |

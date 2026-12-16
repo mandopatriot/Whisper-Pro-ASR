@@ -210,6 +210,8 @@ services:
       - INTEL_FLAT_REDECODE=${INTEL_FLAT_REDECODE:-true}
       # The same for FASTER-WHISPER (docs/TUNING.md, "Lowercase streams on FASTER-WHISPER").
       - FW_FLAT_REDECODE=${FW_FLAT_REDECODE:-true}
+      # On the CPU, segment starts from first words (word timestamps asked for internally, then removed).
+      - FW_WORD_STARTS=${FW_WORD_STARTS:-false}
       # Zeros (s) added after a chunk that doesn't end on a 30 s multiple, never past the next one, so
       # the word-timestamp pass never decodes a last window of a few samples (30 = whole windows).
       - INTEL_WINDOW_PAD_SEC=${INTEL_WINDOW_PAD_SEC:-1.0}

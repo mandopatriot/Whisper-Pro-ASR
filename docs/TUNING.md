@@ -435,6 +435,23 @@ Five titles on dev01's CPU (large-v3-turbo, SRT), off against on:
 
   The cost is the re-decodes doing their job, about 3 s per stream, and they were the same in both rounds. The check's own overhead with nothing to re-decode is +1.5% (an earlier run with a trigger that never fires), under the 3% bar for a default.
 
+### Cue starts from first words (`FW_WORD_STARTS`)
+
+A larger speech pad on faster-whisper's VAD (`VAD_SPEECH_PAD_MS`, #64) keeps more spoken lines and lowers WER, but it moves cue starts earlier: the decoder's timestamp tokens start where the padded speech starts. faster-whisper starts a segment at its first word when it returns words. With `FW_WORD_STARTS=true` (off by default), a request on the CPU that didn't ask for words gets them internally, so its segments start at the first word, and the words are taken off again before the response.
+
+Five CPU titles (turbo, VAD 0.3, SRT), all-fixes-8949fbe:
+
+| | WER (mean per title) | spoken lines kept (of 2400) | starts within 0.2 s | median start error | loop cues | lines in silence |
+| --- | --- | --- | --- | --- | --- | --- |
+| default pad (faster-whisper's 400 ms) | 0.142 | 2197 | 50.0% | 0.205 s | 16 | 6 |
+| `VAD_SPEECH_PAD_MS=1200` | 0.130 | 2230 | 41.8% | 0.244 s | 19 | 6 |
+| 1200 with word starts | 0.131 | 2260 | 48.1% | 0.212 s | 17 | 2 |
+
+With 1200 ms, word starts win back most of the start accuracy the pad costs. They also keep 30 more spoken lines and leave 2 lines in silence instead of 6, at 1200's WER. subgen turbo keeps 2268 on the same titles.
+
+- **Time:** TIMING-PENDING.
+- **Both stay at their defaults** (pad unset, word starts off). Making 1200 with word starts the CPU default is a separate decision.
+
 ### Decoder loops (`INTEL_LOOP_REDECODE`)
 
 OpenVINO GenAI sometimes loops inside a window: one short line written six or more times in a row ("I'm sorry." on S01E05, "Shaboom and on me doll" over Cars' Sh-Boom). The repeat filter keeps one copy, so whatever was said under the loop is lost.
